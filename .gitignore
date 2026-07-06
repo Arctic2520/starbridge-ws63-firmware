@@ -1,0 +1,27 @@
+# Build output
+build/
+out/
+output/
+*.bin
+*.elf
+*.map
+*.hex
+
+# IDE
+.vscode/
+.idea/
+*.code-workspace
+
+# Local configuration
+local.properties
+*.local
+.env
+.env.*
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
+

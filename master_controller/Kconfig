@@ -1,0 +1,278 @@
+#===============================================================================
+# @brief Kconfig for total_control main controller
+# Copyright (c) HiSilicon (Shanghai) Technologies Co., Ltd. 2024. All rights reserved.
+#===============================================================================
+
+# NOTE: ENABLE_TOTAL_CONTROL is defined in the parent application/samples/Kconfig.
+# This file contains sub-options that appear when ENABLE_TOTAL_CONTROL is enabled.
+
+if ENABLE_TOTAL_CONTROL
+
+# ============================================================================
+# Board Self-Test
+# ============================================================================
+config BOARD_SELF_TEST_ENABLE
+    bool "Enable board self-test at boot"
+    default y
+    help
+        If enabled, performs comprehensive hardware self-test at boot:
+        - GPIO safe state check
+        - I2C bus scan
+        - INA3221 / SHT40 / BMI270 tests
+
+# ============================================================================
+# I2C Configuration
+# ============================================================================
+config I2C_INNER_BAUDRATE
+    int "Internal I2C bus baudrate"
+    default 400000
+
+# ============================================================================
+# INA3221 Configuration
+# ============================================================================
+config INA3221_CH1_SHUNT_MOHM
+    int "INA3221 CH1 shunt resistor (mOhm)"
+    default 20
+
+config INA3221_CH2_SHUNT_MOHM
+    int "INA3221 CH2 shunt resistor (mOhm)"
+    default 20
+
+config INA3221_CH3_SHUNT_MOHM
+    int "INA3221 CH3 shunt resistor (mOhm)"
+    default 50
+
+config INA3221_DEFAULT_MODE
+    int "INA3221 default work mode (0=alert, 1=periodic)"
+    default 0
+
+# ============================================================================
+# Sensor Sampling Periods
+# ============================================================================
+config SENSOR_INA_PERIOD_MS
+    int "INA3221 sampling period (ms)"
+    default 1000
+
+config SENSOR_SHT40_PERIOD_MS
+    int "SHT40 sampling period (ms)"
+    default 30000
+
+config SENSOR_BMI270_PERIOD_MS
+    int "BMI270 sampling period (ms)"
+    default 1000
+
+# ============================================================================
+# Trigger Configuration
+# ============================================================================
+# ============================================================================
+# External SHT40 Software I2C pins
+# ============================================================================
+config SHT40_EXTERNAL_SCL_GPIO
+    int "External SHT40 SCL GPIO"
+    default 10
+
+config SHT40_EXTERNAL_SDA_GPIO
+    int "External SHT40 SDA GPIO"
+    default 12
+
+config ENABLE_LEGACY_TRIGGER_OUTPUT
+    bool "Enable legacy GPIO03/GPIO04 trigger output (local debug only)"
+    default n
+    help
+        If enabled, initializes GPIO03 (CAM_TRIG) and GPIO04 (LIGHT_TRIG)
+        for local debugging. Must be OFF for production where SS928 UART2
+        -> SLE -> peripheral_LED GPIO12 is the formal trigger chain.
+
+config TRIGGER_CAM_PULSE_WIDTH_US
+    int "Camera trigger pulse width (us)"
+    default 1000
+
+config TRIGGER_LIGHT_PULSE_WIDTH_US
+    int "IR light trigger pulse width (us)"
+    default 1000
+
+config TRIGGER_LIGHT_DELAY_US
+    int "IR light relative to camera delay (us, positive = later)"
+    default 0
+
+# ============================================================================
+# SLE Configuration
+# ============================================================================
+config SLE_TX_POWER
+    int "SLE TX power (dBm)"
+    default 20
+
+config SLE_ANNOUNCE_INTERVAL_MIN
+    int "SLE announce interval min (units of 125us)"
+    default 200
+
+config SLE_ANNOUNCE_INTERVAL_MAX
+    int "SLE announce interval max (units of 125us)"
+    default 200
+
+config SLE_CONN_INTERVAL_MIN
+    int "SLE connection interval min (units of 125us)"
+    default 20
+
+config SLE_CONN_INTERVAL_MAX
+    int "SLE connection interval max (units of 125us)"
+    default 20
+
+config SLE_CONN_LATENCY
+    int "SLE connection max latency"
+    default 0
+
+config SLE_CONN_TIMEOUT
+    int "SLE supervision timeout (units of 10ms)"
+    default 500
+
+config SLE_STATUS_PACKET_INTERVAL_MS
+    int "SLE status packet send interval (ms)"
+    default 1000
+
+config SLE_MAX_CONNECTIONS
+    int "SLE max connections (1 for 1-to-1 remote light)"
+    default 1
+
+# ============================================================================
+# SLE Remote Command Configuration
+# ============================================================================
+config SLE_CMD_REPEAT_COUNT
+    int "SLE command repeat count (for reliability, 1=no repeat)"
+    default 1
+
+config SLE_CMD_REPEAT_INTERVAL_MS
+    int "SLE command repeat interval (ms)"
+    default 30
+
+# ============================================================================
+# WiFi SoftAP Configuration
+# ============================================================================
+config WIFI_AP_ENABLE
+    bool "Enable WiFi SoftAP"
+    default y
+
+config WIFI_AP_SSID
+    string "WiFi SoftAP SSID"
+    default "TotalControl"
+
+config WIFI_AP_PASSWORD
+    string "WiFi SoftAP Password"
+    default "12345678"
+
+config WIFI_AP_CHANNEL
+    int "WiFi SoftAP channel"
+    default 13
+
+config WIFI_AP_IP
+    string "WiFi SoftAP IP"
+    default "192.168.43.1"
+
+# ============================================================================
+# WiFi HTTP Server Configuration
+# ============================================================================
+config WIFI_HTTP_SERVER_PORT
+    int "WiFi HTTP server port"
+    default 80
+
+config WIFI_STATUS_PERIOD_MS
+    int "WiFi status refresh period (ms)"
+    default 1000
+
+config WIFI_INIT_TIMEOUT_MS
+    int "WiFi init wait timeout (ms)"
+    default 10000
+
+config WIFI_HTTP_RECV_BUF_SIZE
+    int "WiFi HTTP receive buffer size"
+    default 1024
+
+config WIFI_HTTP_SEND_BUF_SIZE
+    int "WiFi HTTP send buffer size"
+    default 8192
+
+# ============================================================================
+# Remote Light Control Configuration
+# ============================================================================
+config REMOTE_LIGHT_MAX_FREQ_HZ
+    int "Remote IR light max blink frequency"
+    default 100
+
+config REMOTE_LIGHT_MAX_DURATION_MS
+    int "Remote IR light max duration (ms)"
+    default 600000
+
+config REMOTE_LIGHT_ACK_ENABLE
+    bool "Enable remote light ACK"
+    default n
+
+# ============================================================================
+# SS928 UART2 Configuration
+# ============================================================================
+config SS928_UART_ENABLE
+    bool "Enable SS928 UART2 link"
+    default y
+
+config SS928_UART_BAUDRATE
+    int "SS928 UART2 baudrate"
+    default 115200
+
+config SS928_STATUS_REPORT_PERIOD_MS
+    int "SS928 status report period (ms)"
+    default 5000
+
+# ============================================================================
+# Sequence Configuration
+# ============================================================================
+config SEQUENCE_DEFAULT_LED_ON_MS
+    int "Default LED on time per cycle (ms)"
+    default 300
+
+config SEQUENCE_DEFAULT_PRESTART_DELAY_MS
+    int "Default pre-start delay (ms)"
+    default 200
+
+config REMOTE_NODE_MAX
+    int "Maximum remote nodes"
+    default 8
+
+config SLE_MULTI_NODE_ENABLE
+    bool "Enable SLE multi-node support"
+    default n
+
+# ============================================================================
+# Task Priorities
+# ============================================================================
+config TASK_PRIO_SENSOR
+    int "Sensor task priority"
+    default 25
+
+config TASK_PRIO_TRIGGER
+    int "Trigger task priority"
+    default 23
+
+config TASK_PRIO_SLE
+    int "SLE task priority"
+    default 26
+
+config TASK_PRIO_WIFI_HTTP
+    int "WiFi HTTP task priority"
+    default 24
+
+config TASK_STACK_SIZE
+    hex "Task stack size"
+    default 0x2000
+
+config WIFI_HTTP_TASK_STACK_SIZE
+    hex "WiFi HTTP task stack size"
+    default 0x4000
+
+config TASK_PRIO_SS928_UART_RX
+    int "SS928 UART RX task priority"
+    default 23
+
+config TASK_PRIO_SS928_STATUS
+    int "SS928 status report task priority"
+    default 27
+
+endif # ENABLE_TOTAL_CONTROL

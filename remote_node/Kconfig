@@ -1,0 +1,143 @@
+#===============================================================================
+# @brief Kconfig for peripheral_LED receiver node
+# Copyright (c) HiSilicon (Shanghai) Technologies Co., Ltd. 2024. All rights reserved.
+#===============================================================================
+
+if ENABLE_PERIPHERAL_LED
+
+# ============================================================================
+# Node Identity
+# ============================================================================
+config PERIPHERAL_NODE_ID
+    int "Peripheral LED node ID"
+    default 1
+
+config LED_GPIO
+    int "LED control GPIO"
+    default 12
+
+# ============================================================================
+# LED Controller
+# ============================================================================
+config LED_TASK_PERIOD_MS
+    int "LED controller task loop period (ms)"
+    default 5
+
+# ============================================================================
+# Wi-Fi Web Debug
+# ============================================================================
+config PERIPHERAL_WIFI_AP_SSID
+    string "Peripheral Web debug SoftAP SSID"
+    default "PeripheralLED"
+
+config PERIPHERAL_WIFI_AP_PASSWORD
+    string "Peripheral Web debug SoftAP password"
+    default "12345678"
+
+config PERIPHERAL_WIFI_AP_CHANNEL
+    int "Peripheral Web debug SoftAP channel"
+    default 6
+
+config PERIPHERAL_WIFI_HTTP_PORT
+    int "Peripheral Web debug HTTP port"
+    default 80
+
+config PERIPHERAL_HTTP_TASK_STACK_SIZE
+    hex "Peripheral Web HTTP task stack size"
+    default 0x4000
+
+# ============================================================================
+# Sensor Sampling Periods
+# ============================================================================
+config SENSOR_INA_PERIOD_MS
+    int "INA3221 sampling period (ms)"
+    default 1000
+
+config SENSOR_SHT40_PERIOD_MS
+    int "SHT40 sampling period (ms)"
+    default 30000
+
+config SENSOR_BMI270_PERIOD_MS
+    int "BMI270 sampling period (ms)"
+    default 1000
+
+# ============================================================================
+# Remote Status
+# ============================================================================
+config REMOTE_STATUS_PERIOD_MS
+    int "Remote status report period (ms)"
+    default 5000
+
+# ============================================================================
+# I2C Configuration
+# ============================================================================
+config I2C_INNER_BAUDRATE
+    int "Internal I2C bus baudrate"
+    default 400000
+
+# ============================================================================
+# INA3221 Configuration
+# ============================================================================
+config INA3221_CH1_SHUNT_MOHM
+    int "INA3221 CH1 shunt resistor (mOhm)"
+    default 20
+
+config INA3221_CH2_SHUNT_MOHM
+    int "INA3221 CH2 shunt resistor (mOhm)"
+    default 20
+
+config INA3221_CH3_SHUNT_MOHM
+    int "INA3221 CH3 shunt resistor (mOhm)"
+    default 50
+
+# ============================================================================
+# SLE Client Configuration
+# ============================================================================
+config SLE_TX_POWER
+    int "SLE TX power (dBm)"
+    default 20
+
+config SLE_CONN_INTERVAL_MIN
+    int "SLE connection interval min (units of 125us)"
+    default 20
+
+config SLE_CONN_INTERVAL_MAX
+    int "SLE connection interval max (units of 125us)"
+    default 20
+
+config SLE_CONN_TIMEOUT
+    int "SLE supervision timeout (units of 10ms)"
+    default 500
+
+config SLE_SEEK_INTERVAL
+    int "SLE seek interval (units of 125us)"
+    default 100
+
+config SLE_SEEK_WINDOW
+    int "SLE seek window (units of 125us)"
+    default 100
+
+# ============================================================================
+# Task Priorities
+# ============================================================================
+config TASK_PRIO_LED_CONTROLLER
+    int "LED controller task priority"
+    default 28
+
+config TASK_PRIO_SLE_CLIENT
+    int "SLE client task priority"
+    default 26
+
+config TASK_PRIO_REMOTE_STATUS
+    int "Remote status task priority"
+    default 23
+
+config TASK_PRIO_PERIPHERAL_HTTP
+    int "Peripheral Web HTTP task priority"
+    default 24
+
+config TASK_STACK_SIZE
+    hex "Task stack size"
+    default 0x2000
+
+endif # ENABLE_PERIPHERAL_LED
