@@ -95,5 +95,4 @@ See [Wiring and Flashing](docs/wiring-and-flashing.md) for hardware details.
 
 ## Source Licensing
 
-Individual source files retain their original copyright and license notices. The Bosch BMI270 driver is distributed under BSD-3-Clause. Several platform-derived files contain HiSilicon copyright notices; review the applicable WS63 SDK distribution terms before changing the GitHub repository visibility to Public.
-
+Project-authored portions are available under the MIT license. Individual source files retain their original copyright and license notices. The Bosch BMI270 driver is distributed under BSD-3-Clause. HiSilicon platform-derived files are excluded from the root MIT grant and remain subject to the applicable WS63 SDK terms. See [License Scope](LICENSE_SCOPE.md).

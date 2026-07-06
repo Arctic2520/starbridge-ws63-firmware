@@ -7,7 +7,7 @@
 3. Repository name recommendation: `starbridge-ws63-firmware`.
 4. Add a short description:
    `WS63 master-controller and remote-node firmware for the StarBridge monitoring system.`
-5. Select **Private** for the first upload.
+5. Select **Public** for the reviewed repository.
 6. Do not ask GitHub to create a README, .gitignore or license because they are already prepared locally.
 7. Create the repository.
 
@@ -25,7 +25,7 @@ Replace `YOUR_NAME` with your GitHub account name.
 
 GitHub may open a browser for authentication. Follow the browser prompt; do not place an access token in source files.
 
-## 3. Review the Private Repository
+## 3. Review the Repository
 
 Check these items on GitHub:
 
@@ -42,16 +42,9 @@ Recommended topics:
 ws63, sparklink, sle, embedded, liteos, iot, starbridge
 ```
 
-## 4. Confirm Redistribution Terms
+## 4. License Structure
 
-The repository includes platform-derived source files with HiSilicon copyright notices and a Bosch BSD-3-Clause driver. Confirm that the WS63 SDK terms permit public source redistribution.
-
-After confirmation:
-
-1. Add a root license that covers code you own.
-2. Keep all third-party notices and original file headers.
-3. Open **Settings → General → Danger Zone → Change repository visibility**.
-4. Change the repository from Private to Public.
+The root MIT license covers project-authored portions. Bosch BMI270 files retain BSD-3-Clause. HiSilicon platform-derived files remain subject to their original notices and the applicable WS63 SDK terms. Keep all source headers, `LICENSE_SCOPE.md` and `THIRD_PARTY_NOTICES.md` intact.
 
 ## 5. Future Updates
 
@@ -70,4 +63,3 @@ git add .
 git commit -m "feat: describe your feature"
 git push -u origin feature/your-feature
 ```
-
