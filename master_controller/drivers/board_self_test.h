@@ -1,15 +1,8 @@
 /**
- * Copyright (c) HiSilicon (Shanghai) Technologies Co., Ltd. 2024. All rights reserved.
+ * Copyright (c) 2026 Arctic2520
+ * SPDX-License-Identifier: MIT
  *
- * Description: Board self-test module for total_control.
- *              Performs hardware verification at boot:
- *                - GPIO safe state check
- *                - Internal I2C bus scan
- *                - INA3221 test (MFG/DIE ID, voltage readings)
- *                - SHT40 test (internal + external)
- *                - BMI270 chip ID probe
- *                - Trigger output test pulse
- *              No GNSS/PPS tests — GNSS subsystem has been removed.
+ * Description: Board self-test module header for StarBridge WS63 master controller.
  */
 
 #ifndef BOARD_SELF_TEST_H

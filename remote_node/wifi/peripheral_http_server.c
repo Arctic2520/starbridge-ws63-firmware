@@ -1,3 +1,11 @@
+/**
+ * Copyright (c) 2026 Arctic2520
+ * SPDX-License-Identifier: MIT
+ *
+ * Description: Local SoftAP HTTP diagnostics server for StarBridge WS63 remote node.
+ *              Uses fixed-point formatting and json_lite helpers.
+ */
+
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -9,8 +17,9 @@
 #include "peripheral_wifi.h"
 #include "peripheral_http_server.h"
 #include "../led/led_controller.h"
-#include "../drivers/sensor_manager.h"
-#include "../board_bmh63_pins.h"
+#include "sensor_manager.h"
+#include "board_bmh63_pins.h"
+#include "json_lite.h"
 
 #ifndef CONFIG_PERIPHERAL_WIFI_HTTP_PORT
 #define CONFIG_PERIPHERAL_WIFI_HTTP_PORT 80
@@ -59,12 +68,10 @@ static bool send_all(int fd, const char *data, uint32_t len)
 static void send_response(int fd, const char *type, const char *body)
 {
     char header[256];
-    uint32_t len = body == NULL ? 0 : (uint32_t)strlen(body);
+    uint32_t len = (body == NULL) ? 0 : (uint32_t)strlen(body);
     int n = snprintf(header, sizeof(header),
         "HTTP/1.1 200 OK\r\nContent-Type: %s\r\nContent-Length: %lu\r\n"
-        "Connection: close\r\nAccess-Control-Allow-Origin: *\r\n"
-        "Access-Control-Allow-Methods: GET,POST,OPTIONS\r\n"
-        "Access-Control-Allow-Headers: Content-Type\r\n\r\n",
+        "Connection: close\r\n\r\n",
         type, (unsigned long)len);
     (void)send_all(fd, header, (uint32_t)n);
     if (len > 0) (void)send_all(fd, body, len);
@@ -73,7 +80,7 @@ static void send_response(int fd, const char *type, const char *body)
 static void send_error(int fd, const char *error)
 {
     char body[160];
-    snprintf(body, sizeof(body), "{\"ok\":false,\"error\":\"%s\"}", error);
+    snprintf(body, sizeof(body), "{\"ok\":false,\"error\":\"%s\"}", error ? error : "error");
     send_response(fd, "application/json", body);
 }
 
@@ -87,61 +94,47 @@ static const char *led_state_name(uint8_t state)
 static void handle_status(int fd)
 {
     char body[1024];
-    const system_status_t *s = sensor_manager_get_status();
-    uint8_t stat1;
-    uint8_t stat2;
-    const char *charger_state;
-    if (s == NULL) {
+    system_status_t s;
+    if (!sensor_manager_get_status_snapshot(&s)) {
         send_error(fd, "status unavailable");
         return;
     }
-    stat1 = uapi_gpio_get_val(PIN_CHG_STAT1) == GPIO_LEVEL_HIGH ? 1 : 0;
-    stat2 = uapi_gpio_get_val(PIN_CHG_STAT2) == GPIO_LEVEL_HIGH ? 1 : 0;
-    if (stat1 == 0 && stat2 == 1) charger_state = "charging";
-    else if (stat1 == 1 && stat2 == 0) charger_state = "full";
-    else if (stat1 == 1 && stat2 == 1) charger_state = "standby";
-    else charger_state = "fault";
+
+    uint8_t stat1 = (uapi_gpio_get_val(PIN_CHG_STAT1) == GPIO_LEVEL_HIGH) ? 1 : 0;
+    uint8_t stat2 = (uapi_gpio_get_val(PIN_CHG_STAT2) == GPIO_LEVEL_HIGH) ? 1 : 0;
+    const char *charger_state = (stat1 == 0 && stat2 == 1) ? "charging" :
+                                (stat1 == 1 && stat2 == 0) ? "full" :
+                                (stat1 == 1 && stat2 == 1) ? "standby" : "fault";
+
+    char sol_v[16], sol_a[16], bat_v[16], sys_a[16], v33_v[16], v33_a[16], tc[16], rh[16];
+    json_lite_format_fixed_3(sol_v, sizeof(sol_v), (int32_t)(s.power.dc_bus_v * 1000.0f));
+    json_lite_format_fixed_3(sol_a, sizeof(sol_a), (int32_t)(s.power.dc_current_a * 1000.0f));
+    json_lite_format_fixed_3(bat_v, sizeof(bat_v), (int32_t)(s.power.ups_bus_v * 1000.0f));
+    json_lite_format_fixed_3(sys_a, sizeof(sys_a), (int32_t)(s.power.ups_current_a * 1000.0f));
+    json_lite_format_fixed_3(v33_v, sizeof(v33_v), (int32_t)(s.power.sys3v3_v * 1000.0f));
+    json_lite_format_fixed_3(v33_a, sizeof(v33_a), (int32_t)(s.power.sys3v3_current_a * 1000.0f));
+    json_lite_format_fixed_2(tc, sizeof(tc), (int32_t)(s.env.internal_temp_c * 100.0f));
+    json_lite_format_fixed_2(rh, sizeof(rh), (int32_t)(s.env.internal_rh * 100.0f));
 
     snprintf(body, sizeof(body),
         "{\"ok\":true,\"led_state\":\"%s\",\"last_cmd_seq\":%lu,"
         "\"sle_state\":%u,\"wifi_state\":%u,\"fault_flags\":%lu,"
-        "\"power\":{\"solar_bus_v\":%.3f,\"solar_current_a\":%.3f,"
-        "\"battery_bus_v\":%.3f,\"system_current_a\":%.3f,"
-        "\"v3v3_bus_v\":%.3f,\"v3v3_current_a\":%.3f},"
-        "\"environment\":{\"temperature_c\":%.2f,\"humidity_rh\":%.2f},"
+        "\"power\":{\"solar_bus_v\":%s,\"solar_current_a\":%s,"
+        "\"battery_bus_v\":%s,\"system_current_a\":%s,"
+        "\"v3v3_bus_v\":%s,\"v3v3_current_a\":%s},"
+        "\"environment\":{\"temperature_c\":%s,\"humidity_rh\":%s},"
         "\"imu\":{\"valid\":%s,\"acc_x_mg\":%d,\"acc_y_mg\":%d,\"acc_z_mg\":%d,"
         "\"gyro_x_mdps\":%d,\"gyro_y_mdps\":%d,\"gyro_z_mdps\":%d},"
         "\"charger\":{\"stat1\":%u,\"stat2\":%u,\"state\":\"%s\"}}",
         led_state_name(led_controller_get_state()),
         (unsigned long)led_controller_get_last_cmd_seq(),
-        s->sle_state, s->wifi_state, (unsigned long)s->fault_flags,
-        s->power.dc_bus_v, s->power.dc_current_a,
-        s->power.ups_bus_v, s->power.ups_current_a,
-        s->power.sys3v3_v, s->power.sys3v3_current_a,
-        s->env.internal_temp_c, s->env.internal_rh,
-        s->imu.valid ? "true" : "false",
-        s->imu.acc_x_mg, s->imu.acc_y_mg, s->imu.acc_z_mg,
-        s->imu.gyro_x_mdps, s->imu.gyro_y_mdps, s->imu.gyro_z_mdps,
+        s.sle_state, s.wifi_state, (unsigned long)s.fault_flags,
+        sol_v, sol_a, bat_v, sys_a, v33_v, v33_a, tc, rh,
+        s.imu.valid ? "true" : "false",
+        s.imu.acc_x_mg, s.imu.acc_y_mg, s.imu.acc_z_mg,
+        s.imu.gyro_x_mdps, s.imu.gyro_y_mdps, s.imu.gyro_z_mdps,
         stat1, stat2, charger_state);
     send_response(fd, "application/json", body);
-}
-
-static bool json_get_uint(const char *json, const char *key, uint32_t *value)
-{
-    char token[48];
-    const char *p;
-    snprintf(token, sizeof(token), "\"%s\"", key);
-    p = strstr(json, token);
-    if (p == NULL || (p = strchr(p, ':')) == NULL) return false;
-    p++;
-    while (*p == ' ' || *p == '\t') p++;
-    if (*p < '0' || *p > '9') return false;
-    *value = 0;
-    while (*p >= '0' && *p <= '9') {
-        *value = (*value * 10U) + (uint32_t)(*p - '0');
-        p++;
-    }
-    return true;
 }
 
 static int get_content_length(const char *request)
@@ -160,14 +153,17 @@ static void handle_blink(int fd, const char *body)
     uint32_t on_time_ms = 500;
     uint32_t duration_ms = 5000;
     char rsp[160];
-    (void)json_get_uint(body, "period_ms", &period_ms);
-    (void)json_get_uint(body, "on_time_ms", &on_time_ms);
-    (void)json_get_uint(body, "duration_ms", &duration_ms);
+
+    (void)json_lite_get_uint32(body, "period_ms", &period_ms);
+    (void)json_lite_get_uint32(body, "on_time_ms", &on_time_ms);
+    (void)json_lite_get_uint32(body, "duration_ms", &duration_ms);
+
     if (period_ms < 20 || period_ms > 60000 || on_time_ms < 10 ||
         on_time_ms >= period_ms || duration_ms < 100 || duration_ms > 3600000) {
         send_error(fd, "invalid blink parameters");
         return;
     }
+
     g_web_cmd_seq++;
     bool ok = led_controller_start_sequence(g_web_cmd_seq, 0x57454255U,
         period_ms, (uint16_t)on_time_ms, duration_ms, 0);
@@ -180,19 +176,18 @@ static void handle_blink(int fd, const char *body)
 static void handle_client(int fd)
 {
     char req[HTTP_RECV_SIZE];
-    char method[8] = {0};
-    char path[96] = {0};
+    char method[8] = { 0 };
+    char path[96] = { 0 };
     const char *body;
     char *header_end;
     int total_len = recv(fd, req, sizeof(req) - 1, 0);
-    int content_len;
-    int expected_len;
     if (total_len <= 0) return;
+
     req[total_len] = '\0';
-    content_len = get_content_length(req);
+    int content_len = get_content_length(req);
     header_end = strstr(req, "\r\n\r\n");
     if (header_end != NULL && content_len > 0) {
-        expected_len = (int)(header_end + 4 - req) + content_len;
+        int expected_len = (int)(header_end + 4 - req) + content_len;
         while (total_len < expected_len && total_len < (int)sizeof(req) - 1) {
             int received = recv(fd, req + total_len, sizeof(req) - 1 - total_len, 0);
             if (received <= 0) break;
@@ -204,7 +199,7 @@ static void handle_client(int fd)
         send_error(fd, "bad request");
         return;
     }
-    body = header_end == NULL ? "" : header_end + 4;
+    body = (header_end == NULL) ? "" : (header_end + 4);
     osal_printk("[PERIPH_HTTP] %s %s\r\n", method, path);
 
     if (strcmp(method, "OPTIONS") == 0) {
@@ -235,7 +230,9 @@ void *peripheral_http_server_task(const char *arg)
     uint32_t reuse = 1;
     unused(arg);
 
-    while (!peripheral_wifi_is_ready()) osal_msleep(200);
+    while (!peripheral_wifi_is_ready()) {
+        osal_msleep(200);
+    }
     server_fd = socket(AF_INET, SOCK_STREAM, 0);
     if (server_fd < 0) return NULL;
     (void)setsockopt(server_fd, SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));

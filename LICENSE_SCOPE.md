@@ -2,17 +2,16 @@
 
 ## MIT-Licensed Material
 
-The root MIT license applies to project-authored integration code and documentation for which Arctic2520 or the project contributors hold the necessary rights.
+The root [MIT License](LICENSE) applies to all project-authored firmware modules, protocol definitions, sensor drivers, host tests, integration scripts, and documentation bearing the notice `Copyright (c) 2026 Arctic2520` / `SPDX-License-Identifier: MIT`.
 
-## Bosch BMI270 Driver
+## Bosch Sensortec BMI270 Driver
 
-Files inside both `drivers/bmi270_bosch/` directories are Bosch Sensortec material distributed under BSD-3-Clause. Their original headers are authoritative. A reference copy is available at `LICENSES/BSD-3-Clause-Bosch.txt`.
+Files inside `third_party/bmi270_bosch/` (`bmi2.c`, `bmi2.h`, `bmi270.c`, `bmi270.h`, `bmi2_defs.h`) are official Bosch Sensortec material distributed under the **BSD-3-Clause** license. Their original file headers are authoritative, and a reference copy is provided at [LICENSES/BSD-3-Clause-Bosch.txt](LICENSES/BSD-3-Clause-Bosch.txt). The WS63 I2C port adapter `bmi270_ws63_port.c/.h` is project-authored under MIT.
 
-## HiSilicon Platform Material
+## HiSilicon Platform Sample-Derived Material
 
-Files carrying a HiSilicon copyright notice or an `All rights reserved` notice are not relicensed by the root MIT license. Their use and redistribution remain governed by the applicable WS63 SDK terms.
+Platform adaptation files derived from WS63 SDK samples (such as `sle_main_controller.c/.h`, `sle_peripheral_client.c/.h`, `wifi_main_controller.c/.h`, `wifi_http_server.c/.h`) retain their original `Copyright (c) HiSilicon (Shanghai) Technologies Co., Ltd.` notices. Those HiSilicon-originated portions are not relicensed by the root MIT grant and remain governed by the applicable WS63 SDK distribution terms.
 
 ## Contributions
 
-Contributors license their project-authored contributions under the root MIT license unless a file clearly states another license.
-
+Contributors license their project-authored contributions under the root MIT license unless a file explicitly states another license.

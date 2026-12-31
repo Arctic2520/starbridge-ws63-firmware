@@ -1,8 +1,8 @@
 /**
- * Copyright (c) HiSilicon (Shanghai) Technologies Co., Ltd. 2024. All rights reserved.
+ * Copyright (c) 2026 Arctic2520
+ * SPDX-License-Identifier: MIT
  *
- * Description: WiFi data server - provides sensor status data to connected clients.
- *              Supports simple TCP server and JSON status output.
+ * Description: Web UI HTML template and fixed-point JSON telemetry builders header.
  */
 
 #ifndef WIFI_DATA_SERVER_H

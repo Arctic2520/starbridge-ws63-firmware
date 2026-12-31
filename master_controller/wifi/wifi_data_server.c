@@ -1,12 +1,9 @@
 /**
- * Copyright (c) HiSilicon (Shanghai) Technologies Co., Ltd. 2024. All rights reserved.
+ * Copyright (c) 2026 Arctic2520
+ * SPDX-License-Identifier: MIT
  *
- * Description: WiFi data server task.
- *              Periodically sends sensor status data in JSON format.
- *
- * NOTE: The network I/O in wifi_data_server_task() uses placeholder APIs.
- *       Replace with actual SDK TCP/HTTP server APIs after consulting SDK sample.
- *       The JSON building functions are complete and ready to use.
+ * Description: Web UI HTML template and fixed-point JSON telemetry builders
+ *              for StarBridge WS63 master controller.
  */
 
 #include <stdio.h>
@@ -15,8 +12,9 @@
 #include "common_def.h"
 #include "wifi_data_server.h"
 #include "wifi_main_controller.h"
-#include "../drivers/sensor_manager.h"
-#include "../sle/sle_packet.h"
+#include "sensor_manager.h"
+#include "sle_packet.h"
+#include "json_lite.h"
 
 /* ============================================================================
  * Constants
@@ -140,57 +138,17 @@ uint32_t wifi_data_build_index_html(char *buf, uint32_t buf_len)
 }
 
 /* ============================================================================
- * Fixed-Point Format Helpers (avoid non-standard %%f in embedded printf)
- * ============================================================================ */
-
-static void format_fixed_2(char *buf, uint32_t len, int32_t value_x100)
-{
-    bool neg = false;
-    if (value_x100 < 0) {
-        neg = true;
-        value_x100 = -value_x100;
-    }
-
-    int32_t i = value_x100 / 100;
-    int32_t f = value_x100 % 100;
-
-    if (neg) {
-        snprintf(buf, len, "-%ld.%02ld", (long)i, (long)f);
-    } else {
-        snprintf(buf, len, "%ld.%02ld", (long)i, (long)f);
-    }
-}
-
-static void format_fixed_3(char *buf, uint32_t len, int32_t value_x1000)
-{
-    bool neg = false;
-    if (value_x1000 < 0) {
-        neg = true;
-        value_x1000 = -value_x1000;
-    }
-
-    int32_t i = value_x1000 / 1000;
-    int32_t f = value_x1000 % 1000;
-
-    if (neg) {
-        snprintf(buf, len, "-%ld.%03ld", (long)i, (long)f);
-    } else {
-        snprintf(buf, len, "%ld.%03ld", (long)i, (long)f);
-    }
-}
-
-/* ============================================================================
  * JSON Builders
  * ============================================================================ */
 
 uint32_t wifi_data_build_status_json(char *buf, uint32_t buf_len, uint32_t seq)
 {
-    const system_status_t *status = sensor_manager_get_status();
-    if (status == NULL || buf == NULL) {
+    system_status_t snap;
+    if (buf == NULL || !sensor_manager_get_status_snapshot(&snap)) {
         return 0;
     }
+    const system_status_t *status = &snap;
 
-    /* Format floating point values manually to avoid printf %f on limited embedded libc */
     int32_t int_temp_int = (int32_t)(status->env.internal_temp_c * 100.0f);
     int32_t int_rh_int = (int32_t)(status->env.internal_rh * 100.0f);
     int32_t int_temp_ext = (int32_t)(status->env.external_temp_c * 100.0f);
@@ -209,16 +167,16 @@ uint32_t wifi_data_build_status_json(char *buf, uint32_t buf_len, uint32_t seq)
     char t_int_str[16], rh_int_str[16];
     char t_ext_str[16], rh_ext_str[16];
 
-    format_fixed_2(dc_v_str, sizeof(dc_v_str), dc_v_x100);
-    format_fixed_3(dc_a_str, sizeof(dc_a_str), dc_a_x1000);
-    format_fixed_2(ups_v_str, sizeof(ups_v_str), ups_v_x100);
-    format_fixed_3(ups_a_str, sizeof(ups_a_str), ups_a_x1000);
-    format_fixed_2(sys_v_str, sizeof(sys_v_str), sys3v3_v_x100);
-    format_fixed_3(sys_a_str, sizeof(sys_a_str), sys3v3_a_x1000);
-    format_fixed_2(t_int_str, sizeof(t_int_str), int_temp_int);
-    format_fixed_2(rh_int_str, sizeof(rh_int_str), int_rh_int);
-    format_fixed_2(t_ext_str, sizeof(t_ext_str), int_temp_ext);
-    format_fixed_2(rh_ext_str, sizeof(rh_ext_str), int_rh_ext);
+    json_lite_format_fixed_2(dc_v_str, sizeof(dc_v_str), dc_v_x100);
+    json_lite_format_fixed_3(dc_a_str, sizeof(dc_a_str), dc_a_x1000);
+    json_lite_format_fixed_2(ups_v_str, sizeof(ups_v_str), ups_v_x100);
+    json_lite_format_fixed_3(ups_a_str, sizeof(ups_a_str), ups_a_x1000);
+    json_lite_format_fixed_2(sys_v_str, sizeof(sys_v_str), sys3v3_v_x100);
+    json_lite_format_fixed_3(sys_a_str, sizeof(sys_a_str), sys3v3_a_x1000);
+    json_lite_format_fixed_2(t_int_str, sizeof(t_int_str), int_temp_int);
+    json_lite_format_fixed_2(rh_int_str, sizeof(rh_int_str), int_rh_int);
+    json_lite_format_fixed_2(t_ext_str, sizeof(t_ext_str), int_temp_ext);
+    json_lite_format_fixed_2(rh_ext_str, sizeof(rh_ext_str), int_rh_ext);
 
     return (uint32_t)snprintf(buf, buf_len,
         "{"
@@ -294,20 +252,4 @@ uint32_t wifi_data_build_response_json(char *buf, uint32_t buf_len,
             "{\"ok\":false,\"error\":\"%s\"}",
             error ? error : "unknown error");
     }
-}
-
-/*
- * Deprecated:
- * Do not create this task. Unified wifi_http_server_task in
- * wifi/wifi_http_server.c handles all HTTP routes.
- * wifi_data_server.c is retained only as HTML/JSON builder library.
- */
-void *wifi_data_server_task(const char *arg)
-{
-    unused(arg);
-    osal_printk("[WIFI_DATA] Deprecated task - use WifiHttpTask instead.\r\n");
-    while (1) {
-        osal_msleep(60000);
-    }
-    return NULL;
 }

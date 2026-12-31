@@ -1,9 +1,8 @@
 /**
- * Copyright (c) HiSilicon (Shanghai) Technologies Co., Ltd. 2024. All rights reserved.
+ * Copyright (c) 2026 Arctic2520
+ * SPDX-License-Identifier: MIT
  *
- * Description: Board self-test module for total_control.
- *              Performs hardware verification at boot.
- *              No GNSS/PPS tests — GNSS subsystem has been removed.
+ * Description: Board self-test module for StarBridge WS63 master controller.
  */
 
 #include "pinctrl.h"
@@ -209,9 +208,12 @@ static void test_bmi270(void)
 
 static void test_trigger(void)
 {
-    /* Generate a 1ms simultaneous pulse on both outputs for scope verification */
+#if defined(CONFIG_ENABLE_LEGACY_TRIGGER_OUTPUT) && CONFIG_ENABLE_LEGACY_TRIGGER_OUTPUT
     trigger_output_now(1000, 1000, 0);
     osal_printk("[SELFTEST][TRIGGER] Local pulse generated, check scope on CAM_TRIG/LIGHT_TRIG\r\n");
+#else
+    osal_printk("[SELFTEST][TRIGGER] Skipped (legacy GPIO03/GPIO04 trigger disabled)\r\n");
+#endif
 }
 
 /* ============================================================================

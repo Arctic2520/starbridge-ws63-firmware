@@ -6,6 +6,9 @@ output/
 *.elf
 *.map
 *.hex
+*.o
+*.exe
+build_host_tests
 
 # IDE
 .vscode/
@@ -18,10 +21,18 @@ local.properties
 .env
 .env.*
 
-# Logs and temporary files
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Logs, backups and temporary files
 *.log
 *.tmp
 *.bak
+*.bak_*
+*.fix_*
+*.orig
+*~
 .DS_Store
 Thumbs.db
-

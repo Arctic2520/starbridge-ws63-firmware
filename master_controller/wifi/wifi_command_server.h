@@ -1,8 +1,8 @@
 /**
- * Copyright (c) HiSilicon (Shanghai) Technologies Co., Ltd. 2024. All rights reserved.
+ * Copyright (c) 2026 Arctic2520
+ * SPDX-License-Identifier: MIT
  *
- * Description: WiFi command server - receives user trigger commands.
- *              Parses JSON commands and dispatches to control_command module.
+ * Description: WiFi HTTP JSON trigger command dispatcher header.
  */
 
 #ifndef WIFI_COMMAND_SERVER_H
