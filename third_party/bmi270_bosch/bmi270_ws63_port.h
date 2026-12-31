@@ -1,6 +1,8 @@
 /**
- * I2C port adapter for Bosch BMI270 driver on WS63.
- * Based on WS63_Fly2.0/driver/common.c I2C read/write pattern.
+ * Copyright (c) 2026 Arctic2520
+ * SPDX-License-Identifier: MIT
+ *
+ * Description: I2C port adapter for Bosch BMI270 driver on WS63.
  */
 #ifndef BMI270_WS63_PORT_H
 #define BMI270_WS63_PORT_H
@@ -30,4 +32,4 @@ void bmi270_ws63_delay_us(uint32_t period, void *intf_ptr);
 }
 #endif
 
-#endif
+#endif /* BMI270_WS63_PORT_H */
