@@ -1,27 +1,19 @@
 # Third-Party Notices
 
-## Bosch Sensortec BMI270 Driver
+## 1. Bosch Sensortec BMI270 Sensor API
 
-Files under:
+- **Location**: `third_party/bmi270_bosch/` (`bmi2.c`, `bmi2.h`, `bmi270.c`, `bmi270.h`, `bmi2_defs.h`)
+- **License**: BSD-3-Clause ([LICENSES/BSD-3-Clause-Bosch.txt](LICENSES/BSD-3-Clause-Bosch.txt))
+- **Copyright**: Copyright (c) 2023 Bosch Sensortec GmbH. All rights reserved.
 
-```text
-remote_node/drivers/bmi270_bosch/
-```
+The original copyright and BSD-3-Clause license text are retained in each Bosch source file.
 
-include Bosch Sensortec BMI270 source code distributed under the BSD-3-Clause license. The original copyright and license text is retained in those source files.
+## 2. HiSilicon WS63 SDK Sample-Derived Files
 
-## HiSilicon Platform-Derived Files
-
-Several source files retain the notice:
+Several SLE and SoftAP transport adaptation files in `master_controller/sle/`, `master_controller/wifi/`, and `remote_node/sle/` are adapted from HiSilicon WS63 SDK reference samples and retain the notice:
 
 ```text
-Copyright (c) HiSilicon (Shanghai) Technologies Co., Ltd.
-All rights reserved.
+Copyright (c) HiSilicon (Shanghai) Technologies Co., Ltd. 2024. All rights reserved.
 ```
 
-These files originate from or are derived from the WS63 platform samples. Their use and redistribution remain subject to the applicable WS63 SDK distribution terms. Preserve the original notices and confirm the SDK terms before making the repository public.
-
-## Project-Specific Code
-
-Project-specific protocol integration, task coordination, SLE application logic, sensor integration and documentation should receive a project license only after ownership and contributor authorization are confirmed.
-
+Use and redistribution of HiSilicon SDK sample-derived code remain subject to the applicable HiSilicon WS63 SDK terms. All original notices are preserved intact.

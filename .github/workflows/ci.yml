@@ -1,0 +1,57 @@
+name: Firmware CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-and-test:
+    name: Build Integrity, Static Analysis & Host Unit Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install toolchain & cppcheck
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc libc6-dev cppcheck python3
+
+      - name: Verify CMake source graph, header resolution & repo hygiene
+        run: |
+          python3 scripts/verify_repo.py
+          python3 -m py_compile scripts/verify_repo.py scripts/install_to_ws63_sdk.py tools/ss928_simulator.py
+          python3 tools/ss928_simulator.py --dry-run --cmd start
+
+      - name: Compile and run C11 host unit tests (ASan + UBSan)
+        run: |
+          gcc -std=c11 -O2 -g -Wall -Wextra -Werror \
+            -fsanitize=address,undefined \
+            -DSTARBRIDGE_HOST_TEST \
+            -Icommon -Icommon/json -Icommon/protocol -Icommon/drivers \
+            -Imaster_controller \
+            tests/test_host_suite.c \
+            common/json/json_lite.c \
+            common/protocol/sle_packet.c \
+            common/drivers/ina3221.c \
+            common/drivers/sht40.c \
+            master_controller/protocol/ss928_protocol.c \
+            master_controller/control/control_command.c \
+            -lm -o build_host_tests
+          ./build_host_tests
+          rm -f build_host_tests
+
+      - name: Run cppcheck static analysis on project sources
+        run: |
+          cppcheck --enable=warning,performance,portability \
+            --error-exitcode=1 \
+            --inline-suppr \
+            --suppress=missingIncludeSystem \
+            --suppress=missingInclude \
+            --std=c11 \
+            common/ master_controller/ remote_node/
