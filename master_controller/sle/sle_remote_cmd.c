@@ -1,68 +1,61 @@
 /**
- * Copyright (c) HiSilicon (Shanghai) Technologies Co., Ltd. 2024. All rights reserved.
+ * Copyright (c) 2026 Arctic2520
+ * SPDX-License-Identifier: MIT
  *
  * Description: SLE connected 1-to-1 remote light command sender.
- *              Sends light control commands via SSAP notify to the single
- *              connected remote StarFlash node.
+ *              Honors CONFIG_SLE_CMD_REPEAT_COUNT and CONFIG_SLE_CMD_REPEAT_INTERVAL_MS.
  */
 
 #include <string.h>
 #include "sle_remote_cmd.h"
 #include "sle_packet.h"
 #include "sle_main_controller.h"
-#include "../drivers/sensor_manager.h"
+#include "sensor_manager.h"
 #include "soc_osal.h"
 
-/* ============================================================================
- * Static State
- * ============================================================================ */
-static bool g_sle_remote_cmd_initialized = false;
+#ifndef CONFIG_SLE_CMD_REPEAT_COUNT
+#define CONFIG_SLE_CMD_REPEAT_COUNT       1
+#endif
+#ifndef CONFIG_SLE_CMD_REPEAT_INTERVAL_MS
+#define CONFIG_SLE_CMD_REPEAT_INTERVAL_MS 30
+#endif
 
-/* ============================================================================
- * Public API
- * ============================================================================ */
+static bool g_sle_remote_cmd_initialized = false;
+static uint32_t g_seq_cmd_auto_seq = 1000;
+
+static bool send_with_repeat(const uint8_t *buf, uint16_t len)
+{
+    int repeats = (CONFIG_SLE_CMD_REPEAT_COUNT > 0) ? CONFIG_SLE_CMD_REPEAT_COUNT : 1;
+    bool any_ok = false;
+
+    for (int i = 0; i < repeats; i++) {
+        if (sle_send_packet(buf, len)) {
+            any_ok = true;
+        }
+        if (i + 1 < repeats && CONFIG_SLE_CMD_REPEAT_INTERVAL_MS > 0) {
+            osal_msleep(CONFIG_SLE_CMD_REPEAT_INTERVAL_MS);
+        }
+    }
+    return any_ok;
+}
 
 bool sle_remote_cmd_init(void)
 {
     g_sle_remote_cmd_initialized = true;
-    osal_printk("[SLE_REMOTE_CMD] Initialized (connected 1-to-1 mode).\r\n");
+    osal_printk("[SLE_REMOTE_CMD] Initialized (repeat=%d).\r\n", (int)CONFIG_SLE_CMD_REPEAT_COUNT);
     return true;
 }
 
 bool sle_remote_send_light_cmd(const remote_light_cmd_packet_t *cmd)
 {
-    if (cmd == NULL) {
+    if (cmd == NULL || !g_sle_remote_cmd_initialized) {
         return false;
     }
-
-    if (!g_sle_remote_cmd_initialized) {
-        osal_printk("[SLE_REMOTE_CMD] Not initialized.\r\n");
-        return false;
-    }
-
     if (!sle_is_remote_connected()) {
-        osal_printk("[SLE_REMOTE_CMD] No remote node connected.\r\n");
         sensor_manager_set_fault(FAULT_SLE_DISCONNECTED);
         return false;
     }
-
-    osal_printk("[SLE_REMOTE_CMD] Sending: seq=%lu target=%u mode=%u freq=%u on=%u dur=%lu\r\n",
-                (unsigned long)cmd->cmd_seq,
-                cmd->target_node_id,
-                cmd->mode,
-                cmd->freq_hz,
-                cmd->on_time_ms,
-                (unsigned long)cmd->duration_ms);
-
-    bool ok = sle_send_packet((const uint8_t *)cmd, sizeof(remote_light_cmd_packet_t));
-    if (!ok) {
-        osal_printk("[SLE_REMOTE_CMD] Send failed seq=%lu\r\n",
-                    (unsigned long)cmd->cmd_seq);
-        return false;
-    }
-
-    osal_printk("[SLE_REMOTE_CMD] Sent OK seq=%lu\r\n", (unsigned long)cmd->cmd_seq);
-    return true;
+    return send_with_repeat((const uint8_t *)cmd, sizeof(remote_light_cmd_packet_t));
 }
 
 bool sle_remote_send_light_blink(uint16_t target_node_id,
@@ -73,18 +66,11 @@ bool sle_remote_send_light_blink(uint16_t target_node_id,
 {
     remote_light_cmd_packet_t pkt;
     static uint32_t auto_seq = 0;
+    uint32_t seq = __atomic_add_fetch(&auto_seq, 1U, __ATOMIC_RELAXED);
 
-    sle_packet_build_remote_light_cmd(&pkt,
-                                      ++auto_seq,
-                                      target_node_id,
-                                      REMOTE_LIGHT_MODE_BLINK,
-                                      freq_hz,
-                                      on_time_ms,
-                                      duration_ms,
-                                      start_delay_ms,
-                                      0,
-                                      50);
-
+    sle_packet_build_remote_light_cmd(&pkt, seq, target_node_id,
+                                      REMOTE_LIGHT_MODE_BLINK, freq_hz,
+                                      on_time_ms, duration_ms, start_delay_ms, 0, 50);
     return sle_remote_send_light_cmd(&pkt);
 }
 
@@ -92,21 +78,12 @@ bool sle_remote_send_light_off(uint16_t target_node_id)
 {
     remote_light_cmd_packet_t pkt;
     static uint32_t auto_seq = 0;
+    uint32_t seq = __atomic_add_fetch(&auto_seq, 1U, __ATOMIC_RELAXED);
 
-    sle_packet_build_remote_light_cmd(&pkt,
-                                      ++auto_seq,
-                                      target_node_id,
-                                      REMOTE_LIGHT_MODE_OFF,
-                                      0, 0, 0, 0, 0, 0);
-
+    sle_packet_build_remote_light_cmd(&pkt, seq, target_node_id,
+                                      REMOTE_LIGHT_MODE_OFF, 0, 0, 0, 0, 0, 0);
     return sle_remote_send_light_cmd(&pkt);
 }
-
-/* ============================================================================
- * Sequence Command Senders
- * ============================================================================ */
-
-static uint32_t g_seq_cmd_auto_seq = 1000; /* Separate counter from old light cmds */
 
 bool sle_remote_send_sequence_start(uint16_t target_node_id,
                                     uint32_t task_hash,
@@ -117,31 +94,21 @@ bool sle_remote_send_sequence_start(uint16_t target_node_id,
                                     uint8_t extraction_mode,
                                     uint32_t *cmd_seq_out)
 {
-    if (!g_sle_remote_cmd_initialized) {
-        osal_printk("[SLE_REMOTE_CMD] Not initialized.\r\n");
-        return false;
-    }
-
-    if (!sle_is_remote_connected()) {
-        osal_printk("[SLE_REMOTE_CMD] No remote node connected.\r\n");
+    if (!g_sle_remote_cmd_initialized || !sle_is_remote_connected()) {
         sensor_manager_set_fault(FAULT_SLE_DISCONNECTED);
         return false;
     }
 
     led_sequence_cmd_packet_t pkt;
-    uint32_t cmd_seq = ++g_seq_cmd_auto_seq;
+    uint32_t cmd_seq = __atomic_add_fetch(&g_seq_cmd_auto_seq, 1U, __ATOMIC_RELAXED);
 
     sle_packet_build_led_sequence_cmd(&pkt, cmd_seq, task_hash,
                                       target_node_id, LED_SEQ_CMD_START,
                                       period_ms, on_time_ms, duration_ms,
                                       start_delay_ms, extraction_mode);
 
-    osal_printk("[SLE_REMOTE_CMD] Seq START: seq=%lu target=%u period=%lu on=%u dur=%lu\r\n",
-                (unsigned long)cmd_seq, target_node_id,
-                (unsigned long)period_ms, on_time_ms, (unsigned long)duration_ms);
-
-    bool ok = sle_send_packet((const uint8_t *)&pkt, sizeof(pkt));
-    if (ok && cmd_seq_out) {
+    bool ok = send_with_repeat((const uint8_t *)&pkt, sizeof(pkt));
+    if (ok && cmd_seq_out != NULL) {
         *cmd_seq_out = cmd_seq;
     }
     return ok;
@@ -151,28 +118,19 @@ bool sle_remote_send_sequence_stop(uint16_t target_node_id,
                                    uint32_t task_hash,
                                    uint32_t *cmd_seq_out)
 {
-    if (!g_sle_remote_cmd_initialized) {
-        osal_printk("[SLE_REMOTE_CMD] Not initialized.\r\n");
-        return false;
-    }
-
-    if (!sle_is_remote_connected()) {
-        osal_printk("[SLE_REMOTE_CMD] No remote node connected.\r\n");
+    if (!g_sle_remote_cmd_initialized || !sle_is_remote_connected()) {
         return false;
     }
 
     led_sequence_cmd_packet_t pkt;
-    uint32_t cmd_seq = ++g_seq_cmd_auto_seq;
+    uint32_t cmd_seq = __atomic_add_fetch(&g_seq_cmd_auto_seq, 1U, __ATOMIC_RELAXED);
 
     sle_packet_build_led_sequence_cmd(&pkt, cmd_seq, task_hash,
                                       target_node_id, LED_SEQ_CMD_STOP,
                                       0, 0, 0, 0, 0);
 
-    osal_printk("[SLE_REMOTE_CMD] Seq STOP: seq=%lu target=%u\r\n",
-                (unsigned long)cmd_seq, target_node_id);
-
-    bool ok = sle_send_packet((const uint8_t *)&pkt, sizeof(pkt));
-    if (ok && cmd_seq_out) {
+    bool ok = send_with_repeat((const uint8_t *)&pkt, sizeof(pkt));
+    if (ok && cmd_seq_out != NULL) {
         *cmd_seq_out = cmd_seq;
     }
     return ok;
@@ -181,8 +139,5 @@ bool sle_remote_send_sequence_stop(uint16_t target_node_id,
 bool sle_remote_broadcast_packet(const uint8_t *pkt, uint16_t len)
 {
     if (pkt == NULL || len == 0) return false;
-
-    /* In single-connection mode, broadcast = send to the one connected node.
-     * When multi-node is enabled, iterate all conn_id[] entries. */
-    return sle_send_packet(pkt, len);
+    return send_with_repeat(pkt, len);
 }

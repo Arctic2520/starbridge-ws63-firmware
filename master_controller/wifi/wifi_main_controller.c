@@ -17,7 +17,7 @@
 #include "stdlib.h"
 #include "cmsis_os2.h"
 #include "wifi_main_controller.h"
-#include "../drivers/sensor_manager.h"
+#include "sensor_manager.h"
 
 /* ============================================================================
  * Constants (mirrors PWM/motor_wifi_softap.c structure)
@@ -55,8 +55,12 @@
 /* ============================================================================
  * Static State
  * ============================================================================ */
+#ifndef CONFIG_WIFI_AP_IP
+#define CONFIG_WIFI_AP_IP               "192.168.43.1"
+#endif
+
 static bool g_wifi_ready = false;
-static const char *g_ap_ip_str = "192.168.43.1";
+static const char *g_ap_ip_str = CONFIG_WIFI_AP_IP;
 
 /* ============================================================================
  * Public API
@@ -74,15 +78,14 @@ bool wifi_main_controller_init(void)
     ip4_addr_t st_ipaddr;
     ip4_addr_t st_netmask;
 
-    /*
-     * IP configuration matching PWM example:
-     *   AP IP:  192.168.43.1
-     *   netmask: 255.255.255.0
-     *   gateway: 192.168.43.2
-     */
-    IP4_ADDR(&st_ipaddr, 192, 168, 43, 1);
+    unsigned int o1 = 192, o2 = 168, o3 = 43, o4 = 1;
+    if (sscanf(CONFIG_WIFI_AP_IP, "%u.%u.%u.%u", &o1, &o2, &o3, &o4) != 4 ||
+        o1 > 255 || o2 > 255 || o3 > 255 || o4 > 255) {
+        o1 = 192; o2 = 168; o3 = 43; o4 = 1;
+    }
+    IP4_ADDR(&st_ipaddr, (uint8_t)o1, (uint8_t)o2, (uint8_t)o3, (uint8_t)o4);
     IP4_ADDR(&st_netmask, 255, 255, 255, 0);
-    IP4_ADDR(&st_gw, 192, 168, 43, 2);
+    IP4_ADDR(&st_gw, (uint8_t)o1, (uint8_t)o2, (uint8_t)o3, (uint8_t)o4);
 
     /* Wait for WiFi stack to be initialized */
     osal_printk("%s waiting wifi init...\r\n", TOTAL_WIFI_LOG);
@@ -174,10 +177,10 @@ bool wifi_main_controller_init(void)
     sensor_manager_clear_fault(FAULT_WIFI_DISCONNECTED);
     sensor_manager_clear_fault(FAULT_WIFI_SERVER_ERROR);
 
-    osal_printk("%s softap started. SSID=%s PASS=%s IP=192.168.43.1\r\n",
+    osal_printk("%s softap started. SSID=%s IP=%s\r\n",
                 TOTAL_WIFI_LOG,
                 TOTAL_AP_SSID,
-                TOTAL_AP_PASSWORD);
+                g_ap_ip_str);
 
     return true;
 }

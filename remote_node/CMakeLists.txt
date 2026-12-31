@@ -1,21 +1,45 @@
 #===============================================================================
-# @brief cmake file for peripheral_LED receiver node
-# Copyright (c) HiSilicon (Shanghai) Technologies Co., Ltd. 2024. All rights reserved.
+# @brief CMake file for StarBridge WS63 remote_node (peripheral_LED)
 #===============================================================================
 
-set(SOURCES "${SOURCES}"
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../common")
+    set(STARBRIDGE_COMMON_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../common")
+    set(STARBRIDGE_THIRD_PARTY_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../third_party")
+elseif(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../starbridge_common")
+    set(STARBRIDGE_COMMON_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../starbridge_common")
+    set(STARBRIDGE_THIRD_PARTY_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../starbridge_third_party")
+else()
+    message(FATAL_ERROR "StarBridge common/ directory not found next to remote_node")
+endif()
+
+set(REMOTE_SOURCES
     "${CMAKE_CURRENT_SOURCE_DIR}/app_main.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/board_bmh63_pins.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/drivers/ina3221.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/drivers/sht40.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/drivers/bmi270_port.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/drivers/sensor_manager.c"
+    "${STARBRIDGE_COMMON_DIR}/json/json_lite.c"
+    "${STARBRIDGE_COMMON_DIR}/protocol/sle_packet.c"
+    "${STARBRIDGE_COMMON_DIR}/drivers/ina3221.c"
+    "${STARBRIDGE_COMMON_DIR}/drivers/sht40.c"
+    "${STARBRIDGE_COMMON_DIR}/drivers/bmi270_port.c"
+    "${STARBRIDGE_COMMON_DIR}/drivers/sensor_manager.c"
+    "${STARBRIDGE_THIRD_PARTY_DIR}/bmi270_bosch/bmi2.c"
+    "${STARBRIDGE_THIRD_PARTY_DIR}/bmi270_bosch/bmi270.c"
+    "${STARBRIDGE_THIRD_PARTY_DIR}/bmi270_bosch/bmi270_ws63_port.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/led/led_controller.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/sle/sle_peripheral_client.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/sle/sle_packet.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/wifi/peripheral_wifi.c"
     "${CMAKE_CURRENT_SOURCE_DIR}/wifi/peripheral_http_server.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/drivers/bmi270_bosch/bmi2.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/drivers/bmi270_bosch/bmi270.c"
-    "${CMAKE_CURRENT_SOURCE_DIR}/drivers/bmi270_bosch/bmi270_ws63_port.c"
-    PARENT_SCOPE)
+)
+
+set(SOURCES "${SOURCES}" ${REMOTE_SOURCES} PARENT_SCOPE)
+
+set(PUBLIC_HEADER
+    "${PUBLIC_HEADER}"
+    "${CMAKE_CURRENT_SOURCE_DIR}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/sle"
+    "${STARBRIDGE_COMMON_DIR}"
+    "${STARBRIDGE_COMMON_DIR}/drivers"
+    "${STARBRIDGE_COMMON_DIR}/protocol"
+    "${STARBRIDGE_COMMON_DIR}/json"
+    "${STARBRIDGE_THIRD_PARTY_DIR}/bmi270_bosch"
+    PARENT_SCOPE
+)

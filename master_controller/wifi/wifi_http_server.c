@@ -21,12 +21,17 @@
 #include "wifi_main_controller.h"
 #include "../control/control_command.h"
 #include "../control/remote_light_control.h"
-#include "../drivers/sensor_manager.h"
+#include "sensor_manager.h"
 #include "../debug/web_debug.h"
 #include "../control/measure_sequence.h"
 #include "../protocol/ss928_protocol.h"
 #include "../uart/ss928_uart.h"
 #include "../sle/node_registry.h"
+#include "json_lite.h"
+
+#ifndef CONFIG_WEB_DEBUG_ENABLE
+#define CONFIG_WEB_DEBUG_ENABLE 1
+#endif
 
 /* ============================================================================
  * Constants
@@ -90,9 +95,6 @@ static void http_send_response(int client_fd, const char *content_type, const ch
         "Content-Type: %s\r\n"
         "Content-Length: %lu\r\n"
         "Connection: close\r\n"
-        "Access-Control-Allow-Origin: *\r\n"
-        "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
-        "Access-Control-Allow-Headers: Content-Type\r\n"
         "\r\n",
         content_type,
         (unsigned long)body_len);
@@ -108,9 +110,6 @@ static void http_send_options(int client_fd)
 {
     const char *resp =
         "HTTP/1.1 200 OK\r\n"
-        "Access-Control-Allow-Origin: *\r\n"
-        "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n"
-        "Access-Control-Allow-Headers: Content-Type\r\n"
         "Content-Length: 0\r\n"
         "Connection: close\r\n"
         "\r\n";
@@ -140,7 +139,6 @@ static void http_send_error(int client_fd, int code, const char *msg)
         "Content-Type: application/json\r\n"
         "Content-Length: %lu\r\n"
         "Connection: close\r\n"
-        "Access-Control-Allow-Origin: *\r\n"
         "\r\n",
         code_str,
         (unsigned long)(uint32_t)strlen(body));
@@ -325,25 +323,6 @@ static void http_handle_post_selftest(int client_fd)
  * Sequence Control Handlers (WiFi debug — uses same measure_sequence path)
  * ============================================================================ */
 
-/* Manual JSON helpers for WiFi debug parsing (same pattern as control_command.c) */
-static bool json_get_int_local(const char *json, const char *key, int *value)
-{
-    char search[64];
-    snprintf(search, sizeof(search), "\"%s\"", key);
-    const char *pos = strstr(json, search);
-    if (pos == NULL) return false;
-    pos = strchr(pos + strlen(search), ':');
-    if (pos == NULL) return false;
-    pos++;
-    while (*pos == ' ' || *pos == '\t' || *pos == '\n' || *pos == '\r') pos++;
-    *value = 0;
-    bool negative = false;
-    if (*pos == '-') { negative = true; pos++; }
-    while (*pos >= '0' && *pos <= '9') { *value = *value * 10 + (*pos - '0'); pos++; }
-    if (negative) *value = -*value;
-    return true;
-}
-
 static void http_handle_post_sequence_start(int client_fd, const char *body)
 {
     if (body == NULL || strlen(body) == 0) {
@@ -355,24 +334,20 @@ static void http_handle_post_sequence_start(int client_fd, const char *body)
     memset(&cmd, 0, sizeof(cmd));
     snprintf(cmd.type, sizeof(cmd.type), "sequence_start");
 
-    /* Generate a synthetic task_id for WiFi debug */
     snprintf(cmd.task_id, sizeof(cmd.task_id), "wifi_debug_%lu",
              (unsigned long)(uapi_tcxo_get_us() / 1000ULL));
 
-    int val;
-    if (json_get_int_local(body, "seconds", &val)) cmd.seconds = val;
-    if (json_get_int_local(body, "duration", &val)) cmd.duration = val;
-    if (json_get_int_local(body, "extraction_mode", &val)) cmd.extraction_mode = val;
-    if (json_get_int_local(body, "led_period_ms", &val)) cmd.led_period_ms = (uint32_t)val;
-    if (json_get_int_local(body, "led_on_ms", &val)) cmd.led_on_ms = (uint16_t)val;
-    if (json_get_int_local(body, "led_start_delay_ms", &val)) cmd.led_start_delay_ms = (uint16_t)val;
+    int32_t val = 0;
+    if (json_lite_get_int(body, "seconds", &val))            cmd.seconds = (int)val;
+    if (json_lite_get_int(body, "duration", &val))           cmd.duration = (int)val;
+    if (json_lite_get_int(body, "extraction_mode", &val))    cmd.extraction_mode = (int)val;
+    if (json_lite_get_int(body, "led_period_ms", &val) && val > 0) cmd.led_period_ms = (uint32_t)val;
+    if (json_lite_get_int(body, "led_on_ms", &val) && val > 0 && val <= 65535) cmd.led_on_ms = (uint16_t)val;
+    if (json_lite_get_int(body, "led_start_delay_ms", &val) && val >= 0 && val <= 65535) cmd.led_start_delay_ms = (uint16_t)val;
 
-    /* Default target to broadcast for WiFi debug */
-    cmd.target_node_ids[0] = 0xFFFF;
+    cmd.target_node_ids[0] = 0xFFFFU;
     cmd.target_node_count = 1;
-
-    /* Allow specifying target node */
-    if (json_get_int_local(body, "target_node_id", &val) && val > 0 && val <= 65535) {
+    if (json_lite_get_int(body, "target_node_id", &val) && val > 0 && val <= 65535) {
         cmd.target_node_ids[0] = (uint16_t)val;
     }
 
@@ -386,52 +361,58 @@ static void http_handle_post_sequence_start(int client_fd, const char *body)
 static void http_handle_post_sequence_stop(int client_fd, const char *body)
 {
     (void)body;
-    const char *task_id = measure_sequence_get_task_id();
-    if (task_id[0] == '\0') {
+    char saved_task_id[SS928_TASK_ID_MAX_LEN];
+    measure_sequence_copy_task_id(saved_task_id, sizeof(saved_task_id));
+    if (saved_task_id[0] == '\0') {
         http_send_error(client_fd, 400, "no active sequence");
         return;
     }
-    bool ok = measure_sequence_stop(task_id, "wifi_debug_stop");
+    bool ok = measure_sequence_stop(saved_task_id, "wifi_debug_stop");
     char rsp[256];
     snprintf(rsp, sizeof(rsp), "{\"ok\":%s,\"task_id\":\"%s\"}",
-             ok ? "true" : "false", task_id);
+             ok ? "true" : "false", saved_task_id);
     http_send_response(client_fd, "application/json", rsp);
 }
 
 static void http_handle_get_status_full(int client_fd)
 {
     static char buf[8192];
-    const system_status_t *status = sensor_manager_get_status();
-    const char *task_id = measure_sequence_get_task_id();
+    system_status_t status;
+    bool has_status = sensor_manager_get_status_snapshot(&status);
+    char task_id[SS928_TASK_ID_MAX_LEN];
+    measure_sequence_copy_task_id(task_id, sizeof(task_id));
     bool running = measure_sequence_is_running();
 
-    if (status == NULL) {
+    if (!has_status) {
         snprintf(buf, sizeof(buf), "{\"ok\":false,\"error\":\"sensor not ready\"}");
         http_send_response(client_fd, "application/json", buf);
         return;
     }
+
+    char dc_v[16], dc_a[16], ti[16], ri[16], te[16], re[16];
+    json_lite_format_fixed_1(dc_v, sizeof(dc_v), (int32_t)(status.power.dc_bus_v * 10.0f));
+    json_lite_format_fixed_2(dc_a, sizeof(dc_a), (int32_t)(status.power.dc_current_a * 100.0f));
+    json_lite_format_fixed_1(ti, sizeof(ti), (int32_t)(status.env.internal_temp_c * 10.0f));
+    json_lite_format_fixed_1(ri, sizeof(ri), (int32_t)(status.env.internal_rh * 10.0f));
+    json_lite_format_fixed_1(te, sizeof(te), (int32_t)(status.env.external_temp_c * 10.0f));
+    json_lite_format_fixed_1(re, sizeof(re), (int32_t)(status.env.external_rh * 10.0f));
 
     int pos = snprintf(buf, sizeof(buf),
         "{\"ok\":true,\"running\":%s,\"task_id\":\"%s\","
         "\"master\":{"
         "\"sle_state\":%u,\"wifi_state\":%u,"
         "\"fault_flags\":%lu,"
-        "\"power\":{\"dc_v\":%.1f,\"dc_a\":%.2f},"
-        "\"env\":{\"int_temp\":%.1f,\"int_rh\":%.1f,\"ext_temp\":%.1f,\"ext_rh\":%.1f},"
+        "\"power\":{\"dc_v\":%s,\"dc_a\":%s},"
+        "\"env\":{\"int_temp\":%s,\"int_rh\":%s,\"ext_temp\":%s,\"ext_rh\":%s},"
         "\"imu\":{\"acc\":[%d,%d,%d],\"gyro\":[%d,%d,%d],\"valid\":%s}"
-        "},",
+        "},\"remote_nodes\":[",
         running ? "true" : "false", task_id,
-        status->sle_state, status->wifi_state,
-        (unsigned long)status->fault_flags,
-        (double)status->power.dc_bus_v, (double)status->power.dc_current_a,
-        (double)status->env.internal_temp_c, (double)status->env.internal_rh,
-        (double)status->env.external_temp_c, (double)status->env.external_rh,
-        status->imu.acc_x_mg, status->imu.acc_y_mg, status->imu.acc_z_mg,
-        status->imu.gyro_x_mdps, status->imu.gyro_y_mdps, status->imu.gyro_z_mdps,
-        status->imu.valid ? "true" : "false");
-
-    /* Remote nodes */
-    pos += snprintf(buf + pos, sizeof(buf) - pos, "\"remote_nodes\":[");
+        status.sle_state, status.wifi_state,
+        (unsigned long)status.fault_flags,
+        dc_v, dc_a, ti, ri, te, re,
+        status.imu.acc_x_mg, status.imu.acc_y_mg, status.imu.acc_z_mg,
+        status.imu.gyro_x_mdps, status.imu.gyro_y_mdps, status.imu.gyro_z_mdps,
+        status.imu.valid ? "true" : "false");
     remote_node_info_t nodes[NODE_REGISTRY_MAX_NODES];
     uint8_t node_count = node_registry_snapshot(nodes, NODE_REGISTRY_MAX_NODES);
     for (uint8_t i = 0; i < node_count; i++) {
@@ -534,6 +515,7 @@ static void wifi_http_handle_client(int client_fd)
         return;
     }
 
+#if CONFIG_WEB_DEBUG_ENABLE
     /* === Debug routes === */
     if (strcmp(req.method, "GET") == 0 && strcmp(req.path, "/debug") == 0) {
         http_handle_get_debug_page(client_fd);
@@ -567,6 +549,7 @@ static void wifi_http_handle_client(int client_fd)
         http_handle_post_selftest(client_fd);
         return;
     }
+#endif
 
     /* === Sequence control routes (WiFi debug — same code path as SS928 UART) === */
     if (strcmp(req.method, "POST") == 0 && strcmp(req.path, "/api/sequence/start") == 0) {

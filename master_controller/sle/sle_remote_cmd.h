@@ -1,9 +1,8 @@
 /**
- * Copyright (c) HiSilicon (Shanghai) Technologies Co., Ltd. 2024. All rights reserved.
+ * Copyright (c) 2026 Arctic2520
+ * SPDX-License-Identifier: MIT
  *
- * Description: SLE connected 1-to-1 remote light command sender.
- *              Sends light control commands to the connected remote StarFlash node
- *              via SSAP notify. No broadcast — single connection only.
+ * Description: SLE connected 1-to-1 remote light command sender header.
  */
 
 #ifndef SLE_REMOTE_CMD_H

@@ -1,10 +1,8 @@
 /**
- * Copyright (c) HiSilicon (Shanghai) Technologies Co., Ltd. 2024. All rights reserved.
+ * Copyright (c) 2026 Arctic2520
+ * SPDX-License-Identifier: MIT
  *
- * Description: Camera and IR light trigger output driver.
- *              Uses GPIO bit-bang for pulse generation.
- *              Local test/debug only — no UTC/timebase dependency.
- *              Remote light control is handled by control/remote_light_control.
+ * Description: Camera and IR light trigger output driver header.
  */
 
 #ifndef TRIGGER_OUTPUT_H

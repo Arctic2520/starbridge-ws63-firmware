@@ -1,3 +1,10 @@
+/**
+ * Copyright (c) 2026 Arctic2520
+ * SPDX-License-Identifier: MIT
+ *
+ * Description: SoftAP initialization for StarBridge WS63 remote node local diagnostics.
+ */
+
 #include <string.h>
 #include "soc_osal.h"
 #include "common_def.h"
@@ -7,7 +14,7 @@
 #include "wifi_hotspot_config.h"
 #include "td_base.h"
 #include "peripheral_wifi.h"
-#include "../drivers/sensor_manager.h"
+#include "sensor_manager.h"
 
 #ifndef CONFIG_PERIPHERAL_WIFI_AP_SSID
 #define CONFIG_PERIPHERAL_WIFI_AP_SSID       "PeripheralLED"

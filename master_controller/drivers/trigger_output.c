@@ -1,11 +1,8 @@
 /**
- * Copyright (c) HiSilicon (Shanghai) Technologies Co., Ltd. 2024. All rights reserved.
+ * Copyright (c) 2026 Arctic2520
+ * SPDX-License-Identifier: MIT
  *
- * Description: Camera and IR light trigger output module.
- *              Uses GPIO bit-bang for pulse generation.
- *              Local test only — no UTC/timebase dependency.
- *              CAM_TRIG: GPIO03 / PWM3
- *              LIGHT_TRIG: GPIO04 / PWM4
+ * Description: Local debug camera and IR light trigger pulse generator.
  */
 
 #include "pinctrl.h"

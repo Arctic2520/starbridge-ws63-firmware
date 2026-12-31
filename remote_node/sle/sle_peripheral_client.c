@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Copyright (c) HiSilicon (Shanghai) Technologies Co., Ltd. 2024. All rights reserved.
  *
  * Description: SLE peripheral client — complete implementation.
@@ -24,14 +24,18 @@
 #include "sle_ssap_stru.h"
 #include "sle_connection_manager.h"
 #include "sle_device_discovery.h"
-#include "../board_bmh63_pins.h"
-#include "../drivers/sensor_manager.h"
-#include "../drivers/ina3221.h"
-#include "../drivers/sht40.h"
-#include "../drivers/bmi270_port.h"
+#include "board_bmh63_pins.h"
+#include "sensor_manager.h"
+#include "ina3221.h"
+#include "sht40.h"
+#include "bmi270_port.h"
 #include "../led/led_controller.h"
 #include "sle_peripheral_client.h"
 #include "sle_packet.h"
+
+#ifndef CONFIG_LED_SAFE_OFF_ON_SLE_DISCONNECT
+#define CONFIG_LED_SAFE_OFF_ON_SLE_DISCONNECT 1
+#endif
 
 /* ============================================================================
  * Configuration
@@ -209,6 +213,13 @@ static void ssapc_client_notification_cb(uint8_t client_id, uint16_t conn_id,
 
         if (cmd->magic == SLE_PKT_MAGIC &&
             cmd->packet_type == SLE_PACKET_TYPE_REMOTE_CMD) {
+
+            if (!sle_packet_validate_remote_light_cmd(cmd)) {
+                osal_printk("[SLE_CLIENT] REMOTE_CMD CRC failed.\r\n");
+                sle_peripheral_send_ack(NODE_ID_DEFAULT, cmd->cmd_seq,
+                                        REMOTE_ACK_CRC_ERROR, led_controller_get_state());
+                return;
+            }
 
             if (cmd->target_node_id != NODE_ID_DEFAULT &&
                 cmd->target_node_id != SLE_TARGET_BROADCAST) return;
@@ -451,6 +462,10 @@ static void sle_client_connect_state_cb(uint16_t conn_id, const sle_addr_t *addr
         g_server_conn_id = 0xFFFF;
         g_service_start_handle = 0;
         g_property_handle = 0;
+#if CONFIG_LED_SAFE_OFF_ON_SLE_DISCONNECT
+        /* Fail-safe: prevent high-current IR LED from running indefinitely on link loss */
+        led_controller_stop_sequence();
+#endif
         sensor_manager_update_sle_state(SLE_STATE_ADVERTISING);
         osal_printk("[SLE_CLIENT] Disconnected. Will re-seek in %lums.\r\n",
                     (unsigned long)CONFIG_SLE_RECONNECT_DELAY_MS);
@@ -719,29 +734,29 @@ void *sle_remote_status_task(const char *arg)
             status.last_cmd_seq = led_controller_get_last_cmd_seq();
             status.uptime_ms = (uint32_t)(uapi_tcxo_get_us() / 1000ULL);
 
-            /* ── Sensor cache from SensorTask (single I2C owner) ── */
+            /* ── Sensor cache snapshot from SensorTask ── */
             {
-                const system_status_t *sys = sensor_manager_get_status();
-                if (sys != NULL) {
-                    status.solar_mv = (uint16_t)(sys->power.dc_bus_v * 1000.0f);
-                    status.solar_ma = (int16_t)(sys->power.dc_current_a * 1000.0f);
-                    status.battery_mv = (uint16_t)(sys->power.ups_bus_v * 1000.0f);
-                    status.system_ma = (int16_t)(sys->power.ups_current_a * 1000.0f);
-                    status.sys3v3_mv = (uint16_t)(sys->power.sys3v3_v * 1000.0f);
-                    status.sys3v3_ma = (int16_t)(sys->power.sys3v3_current_a * 1000.0f);
+                system_status_t sys;
+                if (sensor_manager_get_status_snapshot(&sys)) {
+                    status.solar_mv = (uint16_t)(sys.power.dc_bus_v * 1000.0f);
+                    status.solar_ma = (int16_t)(sys.power.dc_current_a * 1000.0f);
+                    status.battery_mv = (uint16_t)(sys.power.ups_bus_v * 1000.0f);
+                    status.system_ma = (int16_t)(sys.power.ups_current_a * 1000.0f);
+                    status.sys3v3_mv = (uint16_t)(sys.power.sys3v3_v * 1000.0f);
+                    status.sys3v3_ma = (int16_t)(sys.power.sys3v3_current_a * 1000.0f);
 
-                    if (sys->env.internal_valid) {
-                        status.board_temp_c_x100 = (int16_t)(sys->env.internal_temp_c * 100.0f);
-                        status.board_rh_x100 = (uint16_t)(sys->env.internal_rh * 100.0f);
+                    if (sys.env.internal_valid) {
+                        status.board_temp_c_x100 = (int16_t)(sys.env.internal_temp_c * 100.0f);
+                        status.board_rh_x100 = (uint16_t)(sys.env.internal_rh * 100.0f);
                     }
 
-                    status.acc_x_mg = sys->imu.acc_x_mg;
-                    status.acc_y_mg = sys->imu.acc_y_mg;
-                    status.acc_z_mg = sys->imu.acc_z_mg;
-                    status.gyro_x_mdps = sys->imu.gyro_x_mdps;
-                    status.gyro_y_mdps = sys->imu.gyro_y_mdps;
-                    status.gyro_z_mdps = sys->imu.gyro_z_mdps;
-                    status.imu_valid = sys->imu.valid ? 1 : 0;
+                    status.acc_x_mg = sys.imu.acc_x_mg;
+                    status.acc_y_mg = sys.imu.acc_y_mg;
+                    status.acc_z_mg = sys.imu.acc_z_mg;
+                    status.gyro_x_mdps = sys.imu.gyro_x_mdps;
+                    status.gyro_y_mdps = sys.imu.gyro_y_mdps;
+                    status.gyro_z_mdps = sys.imu.gyro_z_mdps;
+                    status.imu_valid = sys.imu.valid ? 1 : 0;
                 }
             }
 /* ── BQ24650 charger GPIOs ── */

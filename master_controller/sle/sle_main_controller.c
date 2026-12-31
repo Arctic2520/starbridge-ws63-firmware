@@ -18,11 +18,11 @@
 #include "sle_ssap_stru.h"
 #include "sle_connection_manager.h"
 #include "sle_device_discovery.h"
-#include "../board_bmh63_pins.h"
+#include "board_bmh63_pins.h"
 #include "sle_main_controller.h"
 #include "sle_packet.h"
 #include "node_registry.h"
-#include "../drivers/sensor_manager.h"
+#include "sensor_manager.h"
 #include "../uart/ss928_uart.h"
 #include "../control/measure_sequence.h"
 
@@ -130,8 +130,10 @@ static void ssaps_write_request_cb(uint8_t server_id, uint16_t conn_id,
                 /* Update node registry */
                 node_registry_on_ack(ack);
 
-                /* Send sequence_event to SS928 */
-                ss928_uart_send_sequence_event(measure_sequence_get_task_id(),
+                /* Enqueue sequence_event asynchronously to avoid blocking SLE stack callback */
+                char cur_task_id[SS928_TASK_ID_MAX_LEN];
+                measure_sequence_copy_task_id(cur_task_id, sizeof(cur_task_id));
+                ss928_uart_enqueue_sequence_event(cur_task_id,
                     "remote_led_ack", ack->node_id, ack->cmd_seq,
                     (ack->result == REMOTE_ACK_OK), ack->light_state);
             }
@@ -559,18 +561,17 @@ void *sle_task(const char *arg)
         }
 
         if (g_remote_connected) {
-            const system_status_t *sys_status = sensor_manager_get_status();
-            if (sys_status != NULL) {
+            system_status_t sys_status;
+            if (sensor_manager_get_status_snapshot(&sys_status)) {
                 main_status_packet_t pkt;
-                sle_packet_build_status(&pkt, seq, sys_status);
+                sle_packet_build_status(&pkt, seq, &sys_status);
                 sle_send_packet((const uint8_t *)&pkt, sizeof(pkt));
-            }
 
-            uint32_t faults = sensor_manager_get_faults();
-            if (faults != FAULT_NONE) {
-                main_status_packet_t alert_pkt;
-                sle_packet_build_alert(&alert_pkt, faults);
-                sle_send_packet((const uint8_t *)&alert_pkt, sizeof(alert_pkt));
+                if (sys_status.fault_flags != FAULT_NONE) {
+                    main_status_packet_t alert_pkt;
+                    sle_packet_build_alert(&alert_pkt, sys_status.fault_flags, &sys_status);
+                    sle_send_packet((const uint8_t *)&alert_pkt, sizeof(alert_pkt));
+                }
             }
         }
 
